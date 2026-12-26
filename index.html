@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wren · GitHub</title>
+    <style>
+        /* ==================== 变量 ==================== */
+        :root {
+            --bg: #f6faff;
+            --surface: #ffffff;
+            --blue-50: #eff6ff;
+            --blue-100: #dbeafe;
+            --blue-200: #bfdbfe;
+            --blue-300: #93c5fd;
+            --blue-400: #60a5fa;
+            --blue-500: #3b82f6;
+            --blue-600: #2563eb;
+            --ink: #1e293b;
+            --ink-soft: #475569;
+            --ink-mute: #94a3b8;
+            --line: #e2e8f0;
+            --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, "Times New Roman", serif;
+            --sans: "Inter", -apple-system, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+
+            /* 顶栏弹簧参数 */
+            --gnav-inset: 60px;
+            /* 滚动后左右内缩量 */
+            --gnav-h-on: 48px;
+            /* 滚动后胶囊高度 */
+            --gnav-inner-h-on: 40px;
+            /* 滚动后内层高度 */
+            --gnav-pad-y-on: 2px;
+            /* 滚动后上下内边距 */
+            --gnav-blur: 16px;
+            --gnav-surface: hsla(0, 0%, 100%, .5);
+        }
+
+        /* ==================== 基础重置 ==================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--sans);
+            color: var(--ink);
+            background: var(--bg);
+            line-height: 1.75;
+            overflow-x: hidden;
+            position: relative;
+            padding-top: 80px;
+            /* 给固定顶栏留位 */
+        }
+
+        /* 背景光晕 */
+        body::before {
+            content: "";
+            position: fixed;
+            top: -20%;
+            right: -15%;
+            width: 700px;
+            height: 700px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(147, 197, 253, .3), transparent 70%);
+            z-index: -2;
+            pointer-events: none;
+            animation: drift 22s ease-in-out infinite;
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            bottom: -25%;
+            left: -15%;
+            width: 620px;
+            height: 620px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(191, 219, 254, .35), transparent 70%);
+            z-index: -2;
+            pointer-events: none;
+            animation: drift 26s ease-in-out infinite reverse;
+        }
+
+        @keyframes drift {
+
+            0%,
+            100% {
+                transform: translate(0, 0);
+            }
+
+            50% {
+                transform: translate(-24px, 22px);
+            }
+        }
+
+        /* ==================== 顶栏（DeepSeek 同款弹簧驱动） ==================== */
+        .gnav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            padding: 12px 0;
+            pointer-events: none;
+        }
+
+        .gnav__bar {
+            width: 100%;
+            max-width: 1280px;
+            height: 58px;
+            padding: 0 24px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            pointer-events: auto;
+            background: transparent;
+            border: 1px solid transparent;
+            box-shadow: none;
+            transition: background-color .3s, border-color .3s, box-shadow .3s;
+        }
+
+        .gnav.is-scrolled .gnav__bar {
+            background: var(--gnav-surface);
+            border-color: rgba(0, 0, 0, .1);
+            box-shadow: 0 8px 24px rgba(91, 155, 213, .12);
+            -webkit-backdrop-filter: blur(var(--gnav-blur)) saturate(170%);
+            backdrop-filter: blur(var(--gnav-blur)) saturate(170%);
+        }
+
+        .gnav__inner {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* 品牌名：渐变流动 + 悬停高亮 */
+        .brand {
+            font-family: var(--serif);
+            font-size: 19px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-decoration: none;
+            background: linear-gradient(90deg, #1e293b 0%, #3b82f6 50%, #1e293b 100%);
+            background-size: 200% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: brandFlow 5s ease infinite;
+            transition: transform .3s, opacity .3s;
+        }
+
+        .brand:hover {
+            transform: scale(1.06);
+            opacity: .9;
+        }
+
+        @keyframes brandFlow {
+
+            0%,
+            100% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 28px;
+        }
+
+        /* 导航链接：悬停下划线从中心展开 + 上浮 */
+        .nav-links a {
+            position: relative;
+            font-size: 14px;
+            color: var(--ink-soft);
+            text-decoration: none;
+            transition: color .3s, transform .3s;
+        }
+
+        .nav-links a::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: -4px;
+            width: 0;
+            height: 1px;
+            background: var(--blue-500);
+            transform: translateX(-50%);
+            transition: width .3s;
+        }
+
+        .nav-links a:hover {
+            color: var(--blue-600);
+            transform: translateY(-2px);
+        }
+
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+
+        /* ==================== Hero ==================== */
+        .hero {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 60px 24px 40px;
+            text-align: center;
+            position: relative;
+        }
+
+        .hero-avatar,
+        .hero-name,
+        .hero-handle,
+        .hero-motto,
+        .hero-links {
+            animation: rise .8s cubic-bezier(.2, .8, .2, 1) both;
+        }
+
+        .hero-avatar {
+            animation-delay: 0s;
+        }
+
+        .hero-name {
+            animation-delay: .1s;
+        }
+
+        .hero-handle {
+            animation-delay: .2s;
+        }
+
+        .hero-motto {
+            animation-delay: .3s;
+        }
+
+        .hero-links {
+            animation-delay: .4s;
+        }
+
+        @keyframes rise {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hero-avatar {
+            position: relative;
+            width: 112px;
+            height: 112px;
+            margin: 0 auto 26px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ffffff, #dbeafe);
+            border: 3px solid #ffffff;
+            box-shadow: 0 10px 30px rgba(91, 155, 213, .22), 0 0 0 1px rgba(191, 219, 254, .6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--serif);
+            font-size: 42px;
+            color: var(--blue-500);
+            transition: transform .35s, box-shadow .35s;
+        }
+
+        .hero-avatar:hover {
+            transform: scale(1.05);
+            box-shadow: 0 16px 40px rgba(91, 155, 213, .28), 0 0 0 1px rgba(191, 219, 254, .8);
+        }
+
+        .hero-avatar::before {
+            content: "";
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            right: -10px;
+            bottom: -10px;
+            border-radius: 50%;
+            border: 1px dashed var(--blue-200);
+            animation: slow-spin 40s linear infinite;
+        }
+
+        @keyframes slow-spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .hero-name {
+            font-family: var(--serif);
+            font-size: 44px;
+            font-weight: 600;
+            letter-spacing: 4px;
+            color: var(--ink);
+            margin-bottom: 6px;
+        }
+
+        .hero-handle {
+            font-size: 15px;
+            color: var(--blue-500);
+            letter-spacing: 1px;
+            margin-bottom: 18px;
+        }
+
+        .hero-motto {
+            font-family: var(--serif);
+            font-style: italic;
+            font-size: 16px;
+            color: var(--ink-soft);
+            margin-bottom: 28px;
+        }
+
+        .hero-links {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .pill {
+            padding: 8px 22px;
+            border-radius: 999px;
+            background: var(--surface);
+            border: 1px solid var(--blue-100);
+            color: var(--blue-600);
+            font-size: 13px;
+            letter-spacing: 1px;
+            text-decoration: none;
+            box-shadow: 0 2px 8px rgba(91, 155, 213, .08);
+            transition: all .3s;
+        }
+
+        .pill:hover {
+            background: var(--blue-50);
+            border-color: var(--blue-300);
+            transform: translateY(-3px);
+            box-shadow: 0 10px 24px rgba(91, 155, 213, .2);
+        }
+
+        /* ==================== 通用 section ==================== */
+        .section {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 40px 24px;
+        }
+
+        .section-title {
+            position: relative;
+            padding-left: 16px;
+            margin-bottom: 26px;
+            font-family: var(--serif);
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: var(--ink);
+        }
+
+        .section-title::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 8px;
+            bottom: 8px;
+            width: 3px;
+            border-radius: 3px;
+            background: linear-gradient(180deg, var(--blue-300), var(--blue-500));
+        }
+
+        /* ==================== 关于 ==================== */
+        .about-text {
+            max-width: 720px;
+            margin-bottom: 30px;
+            font-size: 15px;
+            color: var(--ink-soft);
+            padding: 16px 20px;
+            border-radius: 14px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            transition: transform .3s, border-color .3s, box-shadow .3s;
+        }
+
+        .about-text:hover {
+            transform: translateY(-3px);
+            border-color: var(--blue-200);
+            box-shadow: 0 10px 24px rgba(91, 155, 213, .1);
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .stat {
+            padding: 20px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            text-align: center;
+            transition: all .3s;
+        }
+
+        .stat:hover {
+            border-color: var(--blue-200);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 28px rgba(91, 155, 213, .14);
+        }
+
+        .stat strong {
+            display: block;
+            margin-bottom: 4px;
+            font-family: var(--serif);
+            font-size: 24px;
+            color: var(--blue-600);
+        }
+
+        .stat span {
+            font-size: 12.5px;
+            color: var(--ink-mute);
+        }
+
+        /* ==================== 仓库 ==================== */
+        .repo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .repo-card {
+            position: relative;
+            display: block;
+            padding: 22px 24px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            text-decoration: none;
+            color: inherit;
+            overflow: hidden;
+            transition: all .35s;
+        }
+
+        .repo-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, var(--blue-200), var(--blue-500));
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform .4s;
+        }
+
+        .repo-card:hover {
+            transform: translateY(-6px);
+            border-color: var(--blue-200);
+            box-shadow: 0 18px 40px rgba(91, 155, 213, .16);
+        }
+
+        .repo-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .repo-top {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .repo-top h3 {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--blue-600);
+            letter-spacing: .3px;
+        }
+
+        .badge {
+            padding: 2px 10px;
+            font-size: 11px;
+            color: var(--ink-mute);
+            border: 1px solid var(--line);
+            border-radius: 999px;
+        }
+
+        .repo-desc {
+            margin-bottom: 16px;
+            font-size: 13.5px;
+            line-height: 1.7;
+            color: var(--ink-soft);
+        }
+
+        .repo-meta {
+            display: flex;
+            gap: 16px;
+            font-size: 12px;
+            color: var(--ink-mute);
+        }
+
+        .lang {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .lang .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--blue-500);
+        }
+
+        /* ==================== GitHub 数据卡片 ==================== */
+        .gh-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+        }
+
+        .gh-card {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: transform .35s, border-color .35s, box-shadow .35s;
+        }
+
+        .gh-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--blue-200);
+            box-shadow: 0 18px 40px rgba(91, 155, 213, .16);
+        }
+
+        .gh-card img {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        .gh-wide {
+            grid-column: 1 / -1;
+        }
+
+        .gh-note {
+            margin-top: 16px;
+            text-align: center;
+            font-size: 12.5px;
+            color: var(--ink-mute);
+        }
+
+        /* ==================== 技能 ==================== */
+        .skill-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .skill-tags span {
+            padding: 6px 16px;
+            background: var(--surface);
+            border: 1px solid var(--blue-100);
+            border-radius: 999px;
+            font-size: 13px;
+            color: var(--ink-soft);
+            transition: all .3s;
+            cursor: default;
+        }
+
+        .skill-tags span:hover {
+            background: var(--blue-50);
+            color: var(--blue-600);
+            border-color: var(--blue-300);
+            transform: translateY(-3px);
+            box-shadow: 0 6px 16px rgba(91, 155, 213, .12);
+        }
+
+        /* ==================== 联系 ==================== */
+        .contact-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+        }
+
+        .contact-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 20px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            font-size: 13.5px;
+            color: var(--ink-soft);
+            text-decoration: none;
+            transition: all .3s;
+        }
+
+        .contact-item:hover {
+            border-color: var(--blue-200);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 28px rgba(91, 155, 213, .14);
+        }
+
+        .contact-icon {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            border-radius: 10px;
+            background: var(--blue-50);
+            color: var(--blue-500);
+            transition: background .3s, color .3s;
+        }
+
+        .contact-item:hover .contact-icon {
+            background: var(--blue-100);
+            color: var(--blue-600);
+        }
+
+        /* ==================== 页脚 ==================== */
+        .footer {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 40px 24px 60px;
+            text-align: center;
+            font-size: 12.5px;
+            letter-spacing: .5px;
+            color: var(--ink-mute);
+        }
+
+        /* ==================== 响应式 ==================== */
+        @media (max-width: 720px) {
+            body {
+                padding-top: 72px;
+            }
+
+            .gnav__bar {
+                height: 52px;
+                padding: 0 18px;
+            }
+
+            .hero {
+                padding: 40px 20px 30px;
+            }
+
+            .hero-name {
+                font-size: 32px;
+                letter-spacing: 2px;
+            }
+
+            .hero-avatar {
+                width: 92px;
+                height: 92px;
+                font-size: 34px;
+            }
+
+            .nav-links {
+                gap: 16px;
+            }
+
+            .nav-links a {
+                font-size: 13px;
+            }
+
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .section {
+                padding: 30px 20px;
+            }
+
+            .section-title {
+                font-size: 19px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .hero-name {
+                font-size: 26px;
+            }
+
+            .repo-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ===== 顶栏（弹簧驱动，DeepSeek 同款） ===== -->
+    <header class="gnav" id="gnav">
+        <div class="gnav__bar">
+            <div class="gnav__inner">
+                <a href="https://github.com/littlecygnet" class="brand" target="_blank">Wren</a>
+                <nav class="nav-links">
+                    <a href="#about">关于</a>
+                    <a href="#repos">仓库</a>
+                    <a href="#stats">数据</a>
+                    <a href="#skills">技能</a>
+                    <a href="https://github.com/littlecygnet" target="_blank">GitHub</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main>
+
+        <!-- ===== Hero ===== -->
+        <section class="hero">
+            <div class="hero-avatar">
+                <span>W</span>
+            </div>
+            <h1 class="hero-name">Wren</h1>
+            <p class="hero-motto">undefined</p>
+            <div class="hero-links">
+                <a href="https://github.com/littlecygnet" class="pill" target="_blank">GitHub</a>
+                <a href="#" class="pill">个人博客</a>
+                <a href="mailto:hello@example.com" class="pill">邮箱</a>
+            </div>
+        </section>
+
+        <!-- ===== 关于（介绍先写 undefined） ===== -->
+        <section class="section" id="about">
+            <h2 class="section-title">关于我</h2>
+            <p class="about-text">undefined</p>
+            <div class="stats">
+                <div class="stat">
+                    <strong>2</strong>
+                    <span>公开仓库</span>
+                </div>
+                <div class="stat">
+                    <strong>0</strong>
+                    <span>Star 获得</span>
+                </div>
+                <div class="stat">
+                    <strong>—</strong>
+                    <span>关注者</span>
+                </div>
+                <div class="stat">
+                    <strong>12</strong>
+                    <span>年度贡献</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== 仓库（标题只写“仓库”） ===== -->
+        <section class="section" id="repos">
+            <h2 class="section-title">仓库</h2>
+            <div class="repo-grid">
+
+                <a class="repo-card" href="https://github.com/littlecygnet/C_Learning_Repo" target="_blank">
+                    <div class="repo-top">
+                        <h3>C_Learning_Repo</h3>
+                        <span class="badge">Public</span>
+                    </div>
+                    <p class="repo-desc">A repo records some of my C learning trip.</p>
+                    <div class="repo-meta">
+                        <span class="lang"><i class="dot"></i>C</span>
+                    </div>
+                </a>
+
+                <a class="repo-card" href="https://github.com/littlecygnet/littlecygnet.github.io" target="_blank">
+                    <div class="repo-top">
+                        <h3>littlecygnet.github.io</h3>
+                        <span class="badge">Public</span>
+                    </div>
+                    <p class="repo-desc">My profile</p>
+                    <div class="repo-meta">
+                        <span class="lang"><i class="dot"></i>HTML</span>
+                    </div>
+                </a>
+
+            </div>
+        </section>
+
+        <!-- ===== GitHub 数据 ===== -->
+        <section class="section" id="stats">
+            <h2 class="section-title">GitHub 数据</h2>
+            <div class="gh-grid">
+
+                <div class="gh-card gh-wide">
+                    <img src="https://ghchart.rshah.org/3b82f6/littlecygnet" alt="GitHub 贡献热力图">
+                </div>
+
+                <div class="gh-card">
+                    <img src="https://github-readme-stats.vercel.app/api?username=littlecygnet&show_icons=true&include_all_commits=true&title_color=3b82f6&text_color=475569&icon_color=3b82f6&bg_color=ffffff&border_color=e2e8f0"
+                        alt="GitHub 统计">
+                </div>
+
+                <div class="gh-card">
+                    <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=littlecygnet&layout=compact&title_color=3b82f6&text_color=475569&bg_color=ffffff&border_color=e2e8f0"
+                        alt="常用语言">
+                </div>
+
+                <div class="gh-card gh-wide">
+                    <img src="https://github-readme-streak-stats.herokuapp.com/?user=littlecygnet&hide_border=false&border=e2e8f0&background=ffffff&stroke=e2e8f0&ring=3b82f6&fire=3b82f6&currStreakNum=3b82f6&currStreakLabel=3b82f6&sideNums=475569&sideLabels=475569&dates=94a3b8"
+                        alt="连续贡献">
+                </div>
+
+            </div>
+            <p class="gh-note">数据由 GitHub Readme Stats 实时生成，仅统计公开内容。</p>
+        </section>
+
+        <!-- ===== 技能 ===== -->
+        <section class="section" id="skills">
+            <h2 class="section-title">技术栈</h2>
+            <div class="skill-tags">
+                <span>C</span>
+                <span>HTML5</span>
+                <span>CSS3</span>
+                <span>JavaScript</span>
+                <span>Git</span>
+                <span>GitHub Pages</span>
+            </div>
+        </section>
+
+        <!-- ===== 联系 ===== -->
+        <section class="section" id="contact">
+            <h2 class="section-title">联系</h2>
+            <div class="contact-list">
+                <a class="contact-item" href="mailto:hello@example.com">
+                    <span class="contact-icon">✉</span>
+                    <span>hello@example.com</span>
+                </a>
+                <a class="contact-item" href="https://github.com/littlecygnet" target="_blank">
+                    <span class="contact-icon">⌘</span>
+                    <span>github.com/littlecygnet</span>
+                </a>
+                <a class="contact-item" href="#">
+                    <span class="contact-icon">✎</span>
+                    <span>blog.wren.dev</span>
+                </a>
+                <a class="contact-item" href="#">
+                    <span class="contact-icon">✿</span>
+                    <span>上海</span>
+                </a>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===== 页脚 ===== -->
+    <footer class="footer">
+        <p>© 2025 Wren · 以 HTML5 + CSS3 写就</p>
+    </footer>
+
+    <script>
+        (function () {
+            const gnav = document.getElementById('gnav');
+            const bar = gnav.querySelector('.gnav__bar');
+            const inner = gnav.querySelector('.gnav__inner');
+
+            // 弹簧参数（临界阻尼附近，不回弹、平滑收束）
+            const K = 180, C = 28, M = 1;
+            const THRESHOLD = 80;
+
+            // 读取初始值
+            const root = getComputedStyle(document.documentElement);
+            const insetOff = parseFloat(root.getPropertyValue('--gnav-inset')) || 60;
+            const hOn = parseFloat(root.getPropertyValue('--gnav-h-on')) || 48;
+            const innerHOn = parseFloat(root.getPropertyValue('--gnav-inner-h-on')) || 40;
+            const padYOn = parseFloat(root.getPropertyValue('--gnav-pad-y-on')) || 2;
+
+            const barMaxW = bar.getBoundingClientRect().width;
+            const barHOff = bar.getBoundingClientRect().height;
+            const innerHOff = inner.getBoundingClientRect().height;
+
+            // 每个参与动画的数值维护自己的弹簧状态
+            const springs = {
+                barWidth: { x: barMaxW, goal: barMaxW, v: 0 },
+                barHeight: { x: barHOff, goal: barHOff, v: 0 },
+                innerHeight: { x: innerHOff, goal: innerHOff, v: 0 },
+                padY: { x: 0, goal: 0, v: 0 }
+            };
+
+            let scrolled = false;
+            let rafId = null;
+            let lastTime = 0;
+
+            function step(t) {
+                if (!lastTime) lastTime = t;
+                let dt = Math.min((t - lastTime) / 1000, 1 / 30);
+                lastTime = t;
+
+                let moving = false;
+                for (const s of Object.values(springs)) {
+                    const a = (-K * (s.x - s.goal) - C * s.v) / M;
+                    s.v += a * dt;
+                    s.x += s.v * dt;
+                    if (Math.abs(s.v) > 0.001 || Math.abs(s.x - s.goal) > 0.001) {
+                        moving = true;
+                    }
+                }
+
+                // 应用
+                const w = springs.barWidth.x;
+                const h = springs.barHeight.x;
+                bar.style.width = w + 'px';
+                bar.style.height = h + 'px';
+                inner.style.height = springs.innerHeight.x + 'px';
+                bar.style.paddingTop = springs.padY.x + 'px';
+                bar.style.paddingBottom = springs.padY.x + 'px';
+
+                if (moving) {
+                    rafId = requestAnimationFrame(step);
+                } else {
+                    rafId = null;
+                    lastTime = 0;
+                }
+            }
+
+            function kick() {
+                if (!rafId) {
+                    lastTime = 0;
+                    rafId = requestAnimationFrame(step);
+                }
+            }
+
+            function update() {
+                const y = window.scrollY || window.pageYOffset;
+                const nowScrolled = y > THRESHOLD;
+
+                if (nowScrolled !== scrolled) {
+                    scrolled = nowScrolled;
+                    gnav.classList.toggle('is-scrolled', scrolled);
+
+                    if (scrolled) {
+                        springs.barWidth.goal = barMaxW - insetOff * 2;
+                        springs.barHeight.goal = hOn;
+                        springs.innerHeight.goal = innerHOn;
+                        springs.padY.goal = padYOn;
+                    } else {
+                        springs.barWidth.goal = barMaxW;
+                        springs.barHeight.goal = barHOff;
+                        springs.innerHeight.goal = innerHOff;
+                        springs.padY.goal = 0;
+                    }
+                    kick();
+                }
+            }
+
+            window.addEventListener('scroll', update, { passive: true });
+            window.addEventListener('resize', () => {
+                // 窗口变化时重置基准，简化处理
+                location.reload();
+            });
+
+            update();
+        })();
+    </script>
+
+</body>
+
+</html>
